@@ -1,0 +1,52 @@
+name: NewTube Android 6
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: NewTube kaynak kodu
+        uses: actions/checkout@v6
+        with:
+          repository: aleixrodriala/newtube
+          ref: b00acbcef8018db517238b756d2ee62269b4d5de
+          submodules: recursive
+
+      - name: JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Android 6 yamasi
+        run: |
+          sed -i -E 's/(minSdk(Version)? *= *)24/\123/' \
+            SharedModules/constants.gradle smarttubetv/build.gradle \
+            sabr-media3/build.gradle doubletapplayerview-media3/build.gradle
+          cat >> build.gradle <<'GRADLE'
+
+          subprojects {
+              ['com.android.application', 'com.android.library'].each { pid ->
+                  pluginManager.withPlugin(pid) {
+                      android.compileOptions.coreLibraryDesugaringEnabled = true
+                      dependencies.add('coreLibraryDesugaring', 'com.android.tools:desugar_jdk_libs:2.1.5')
+                  }
+              }
+          }
+          GRADLE
+          grep -rnE "minSdk(Version)? *= *2[34]" --include=*.gradle .
+
+      - name: Derle
+        run: |
+          chmod +x gradlew
+          ./gradlew :smarttubetv:assembleStmobileDebug --stacktrace
+
+      - name: APK yukle
+        uses: actions/upload-artifact@v7
+        with:
+          name: NewTube-android6
+          path: smarttubetv/build/outputs/renamed_apks/stmobileDebug/*armeabi-v7a.apk
+          if-no-files-found: error
