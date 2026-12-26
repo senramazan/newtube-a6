@@ -50,6 +50,8 @@ jobs:
               n = n.replace(b'getConfiguration().getLocales().get(0);\n        return format(', b'getConfiguration().locale;\n        return format(')
               n = n.replace(b'getResources().getConfiguration().getLocales().get(0));', b'getResources().getConfiguration().locale);')
               n = n.replace(b'android.icu.text.LocaleDisplayNames names =', b'if (android.os.Build.VERSION.SDK_INT < 24) return locale -> locale.getDisplayName(uiLocale);\n        android.icu.text.LocaleDisplayNames names =')
+              for m in (b'android.os.Process.getStartElapsedRealtime()', b'Process.getStartUptimeMillis()'):
+                  n = n.replace(m, b'(android.os.Build.VERSION.SDK_INT >= 24 ? ' + m + b' : 0L)')
               if n != b:
                   f.write_bytes(n)
                   print('degisti:', f)
@@ -66,3 +68,23 @@ jobs:
           name: NewTube-android6
           path: smarttubetv/build/outputs/renamed_apks/stmobileDebug/*armeabi-v7a.apk
           if-no-files-found: error
+
+      - name: Kalan Android 7 cagrilarini tara
+        continue-on-error: true
+        run: |
+          cat >> smarttubetv/build.gradle <<'GRADLE'
+
+          android.lint {
+              checkOnly 'NewApi'
+              checkDependencies true
+              abortOnError false
+              textReport true
+          }
+          GRADLE
+          ./gradlew :smarttubetv:lintStmobileDebug
+
+      - name: Tarama raporunu yukle
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-raporu
+          path: smarttubetv/build/reports/lint-results*
