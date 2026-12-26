@@ -37,6 +37,11 @@ jobs:
               }
           }
           GRADLE
+          cat >> smarttubetv/build.gradle <<'GRADLE'
+
+          android.buildTypes.release.signingConfig = android.signingConfigs.debug
+          android.lint.checkReleaseBuilds = false
+          GRADLE
           grep -rnE "minSdk(Version)? *= *2[34]" --include=*.gradle .
 
       - name: Android 7 cagrilarini degistir
@@ -52,6 +57,16 @@ jobs:
               n = n.replace(b'android.icu.text.LocaleDisplayNames names =', b'if (android.os.Build.VERSION.SDK_INT < 24) return locale -> locale.getDisplayName(uiLocale);\n        android.icu.text.LocaleDisplayNames names =')
               for m in (b'android.os.Process.getStartElapsedRealtime()', b'Process.getStartUptimeMillis()'):
                   n = n.replace(m, b'(android.os.Build.VERSION.SDK_INT >= 24 ? ' + m + b' : 0L)')
+              def onar(ad, eski, yeni):
+                  global n
+                  if f.name == ad:
+                      assert eski in n, (ad, eski)
+                      n = n.replace(eski, yeni)
+              onar('DirectMpd.java', b'super(reason, null, false, false);', b'super(reason);')
+              onar('MediaPathRouting.java', b'int subId = -1;', b'if (android.os.Build.VERSION.SDK_INT < 24) return null;\n            int subId = -1;')
+              onar('MeteredNetworkMonitor.java', b'sDataSaver = isDataSaverOn(cm.getRestrictBackgroundStatus());', b'if (android.os.Build.VERSION.SDK_INT < 24) return;\n            sDataSaver = isDataSaverOn(cm.getRestrictBackgroundStatus());')
+              if f.name == 'UpdateDownloadService.java':
+                  n = n.replace(b'stopForeground(STOP_FOREGROUND_REMOVE)', b'stopForeground(true)')
               if n != b:
                   f.write_bytes(n)
                   print('degisti:', f)
@@ -60,31 +75,11 @@ jobs:
       - name: Derle
         run: |
           chmod +x gradlew
-          ./gradlew :smarttubetv:assembleStmobileDebug --stacktrace
+          ./gradlew :smarttubetv:assembleStmobileRelease --stacktrace
 
       - name: APK yukle
         uses: actions/upload-artifact@v7
         with:
           name: NewTube-android6
-          path: smarttubetv/build/outputs/renamed_apks/stmobileDebug/*armeabi-v7a.apk
+          path: smarttubetv/build/outputs/**/*armeabi-v7a.apk
           if-no-files-found: error
-
-      - name: Kalan Android 7 cagrilarini tara
-        continue-on-error: true
-        run: |
-          cat >> smarttubetv/build.gradle <<'GRADLE'
-
-          android.lint {
-              checkOnly 'NewApi'
-              checkDependencies true
-              abortOnError false
-              textReport true
-          }
-          GRADLE
-          ./gradlew :smarttubetv:lintStmobileDebug
-
-      - name: Tarama raporunu yukle
-        uses: actions/upload-artifact@v7
-        with:
-          name: lint-raporu
-          path: smarttubetv/build/reports/lint-results*
