@@ -39,6 +39,22 @@ jobs:
           GRADLE
           grep -rnE "minSdk(Version)? *= *2[34]" --include=*.gradle .
 
+      - name: Android 7 cagrilarini degistir
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          for f in pathlib.Path('.').rglob('*.java'):
+              b = f.read_bytes()
+              n = re.sub(rb'(\w+)\.registerDefaultNetworkCallback\(',
+                         rb'\1.registerNetworkCallback(new android.net.NetworkRequest.Builder().addCapability(12).build(), ', b)
+              n = n.replace(b'getConfiguration().getLocales().get(0);\n        return format(', b'getConfiguration().locale;\n        return format(')
+              n = n.replace(b'getResources().getConfiguration().getLocales().get(0));', b'getResources().getConfiguration().locale);')
+              n = n.replace(b'android.icu.text.LocaleDisplayNames names =', b'if (android.os.Build.VERSION.SDK_INT < 24) return locale -> locale.getDisplayName(uiLocale);\n        android.icu.text.LocaleDisplayNames names =')
+              if n != b:
+                  f.write_bytes(n)
+                  print('degisti:', f)
+          PY
+
       - name: Derle
         run: |
           chmod +x gradlew
